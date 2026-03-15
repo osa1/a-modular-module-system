@@ -63,7 +63,7 @@ fn occur_check(tv: &TypeVariable, ty: &SimpleType) {
 // --- Manifest type expansion ---
 
 fn expand_manifest(env: &Env, path: &Path, args: &[SimpleType]) -> Option<SimpleType> {
-    let decl = env::find_type(path, env);
+    let decl = env::try_find_type(path, env)?;
     match decl.manifest {
         Some(def) => {
             assert_eq!(
@@ -315,11 +315,34 @@ pub fn check_kind(_env: &Env, _kind: &Kind) {
 }
 
 pub fn valtype_match(env: &Env, vty1: &ValType, vty2: &ValType) -> bool {
-    // Instantiate vty2 with fresh variables, try to unify with vty1.body
-    // vty1's quantified variables must remain unbound
-    let body2 = instantiate(vty2, i32::MAX / 2);
-    // We need to instantiate vty1 too for a proper subsumption check
-    let body1 = instantiate(vty1, i32::MAX / 2);
+    // Subsumption: vty1 is at least as general as vty2.
+    //
+    // Replace vty2's quantified vars with Skolem constants (rigid type constructors
+    // that can't unify with anything else), instantiate vty1 with fresh flexible
+    // vars, then unify. If unification succeeds, vty1 can produce any instance
+    // that vty2 can.
+
+    // Skolemize vty2: replace each quantified var with a unique rigid Typeconstr
+    let mut skolem_stamp = u64::MAX / 2;
+    let saved2: Vec<Option<SimpleType>> = vty2
+        .quantif
+        .iter()
+        .map(|tv| {
+            let skolem_id = ident::create("$skolem", &mut skolem_stamp);
+            let skolem_type = SimpleType::Typeconstr(Path::Pident(skolem_id), vec![]);
+            let old = tv.0.borrow().repres.clone();
+            set_repres(tv, skolem_type);
+            old
+        })
+        .collect();
+    let body2 = copy_type(&vty2.body);
+    for (tv, old) in vty2.quantif.iter().zip(saved2.into_iter()) {
+        tv.0.borrow_mut().repres = old;
+    }
+
+    // Instantiate vty1 with fresh flexible vars
+    let body1 = instantiate(vty1, 0);
+
     unify(&body1, &body2, env).is_ok()
 }
 

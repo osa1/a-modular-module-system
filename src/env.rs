@@ -57,6 +57,70 @@ fn find(path: &Path, env: &Env) -> Binding {
     }
 }
 
+fn try_find(path: &Path, env: &Env) -> Option<Binding> {
+    match path {
+        Path::Pident(id) => ident::try_find(id, &env.0),
+        Path::Pdot(root, field) => match try_find(root, env) {
+            Some(Binding::Module(ModType::Signature(sg))) => {
+                try_find_field(root, field, &subst::identity(), &sg)
+            }
+            _ => None,
+        },
+    }
+}
+
+fn try_find_field(
+    root: &Path,
+    field: &Name,
+    sub: &Subst,
+    sig: &[Specification],
+) -> Option<Binding> {
+    match sig {
+        [] => None,
+        [item, rem @ ..] => match item {
+            Specification::ValueSig(id, vty) => {
+                if ident::name(id) == field {
+                    Some(Binding::Value(core_syntax::subst_valtype(vty, sub)))
+                } else {
+                    try_find_field(root, field, sub, rem)
+                }
+            }
+            Specification::TypeSig(id, decl) => {
+                if ident::name(id) == field {
+                    Some(Binding::Type(mod_syntax::subst_typedecl(decl, sub)))
+                } else {
+                    try_find_field(
+                        root,
+                        field,
+                        &subst::add(
+                            id,
+                            Path::Pdot(Box::new(root.clone()), ident::name(id).clone()),
+                            sub,
+                        ),
+                        rem,
+                    )
+                }
+            }
+            Specification::ModuleSig(id, mty) => {
+                if ident::name(id) == field {
+                    Some(Binding::Module(mod_syntax::subst_modtype(mty, sub)))
+                } else {
+                    try_find_field(
+                        root,
+                        field,
+                        &subst::add(
+                            id,
+                            Path::Pdot(Box::new(root.clone()), ident::name(id).clone()),
+                            sub,
+                        ),
+                        rem,
+                    )
+                }
+            }
+        },
+    }
+}
+
 fn find_field(root: &Path, field: &Name, sub: &Subst, sig: &[Specification]) -> Binding {
     match sig {
         [] => panic!("no such field in structure"),
@@ -115,6 +179,13 @@ pub fn find_type(path: &Path, env: &Env) -> TypeDecl {
     match find(path, env) {
         Binding::Type(decl) => decl,
         _ => panic!("type field expected"),
+    }
+}
+
+pub fn try_find_type(path: &Path, env: &Env) -> Option<TypeDecl> {
+    match try_find(path, env)? {
+        Binding::Type(decl) => Some(decl),
+        _ => None,
     }
 }
 

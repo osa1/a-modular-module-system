@@ -293,6 +293,45 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "value components do not match")]
+    fn match_mono_against_poly_fails() {
+        // Module provides f : int -> int (monomorphic)
+        // Signature requires f : 'a -> 'a (polymorphic)
+        // This should FAIL: int -> int is NOT at least as general as 'a -> 'a
+        // (The bug: our old valtype_match instantiated both sides, so
+        //  int -> int would unify with 'a -> 'a by setting 'a = int)
+        let mut ctx = TestCtx::new();
+
+        let f_id = ctx.id("f");
+        let x_id = ctx.id("x");
+        // fun x -> x + 1  would give int -> int, but we don't have +
+        // Instead: constrain identity to int -> int, then match against 'a -> 'a
+        let m_inner = ModTerm::Structure(vec![Definition::ValueStr(
+            f_id,
+            Term::Function(x_id.clone(), Box::new(Term::Longident(Path::Pident(x_id)))),
+        )]);
+
+        // First constrain to sig val f : int -> int end to get monomorphic f
+        let f_sig1 = ctx.id("f");
+        let int = ctx.int_ty();
+        let mono_sig = ModType::Signature(vec![Specification::ValueSig(
+            f_sig1,
+            ctx.mono_scheme(ctx.arrow_ty(int.clone(), int)),
+        )]);
+        let m = ModTerm::Constraint(Box::new(m_inner), mono_sig);
+
+        // Now try to match against sig val f : 'a -> 'a end
+        let f_sig2 = ctx.id("f");
+        let poly_sig = ModType::Signature(vec![Specification::ValueSig(
+            f_sig2,
+            ctx.poly_scheme(|a| ctx.arrow_ty(a.clone(), a)),
+        )]);
+
+        let constrained = ModTerm::Constraint(Box::new(m), poly_sig);
+        ctx.type_module(&constrained);
+    }
+
+    #[test]
+    #[should_panic(expected = "value components do not match")]
     fn match_less_general_value_type_fails() {
         // module M = struct let f = 42 end   (f : int)
         // Constrain to: sig val f : int -> int end  -> should fail

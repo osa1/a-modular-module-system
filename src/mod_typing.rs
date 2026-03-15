@@ -77,7 +77,7 @@ This isn't a purely syntactic comparison, this allows `mty1` to have:
   Test: `match_extra_components`.
 
 - More precise type value types: `mty1` can have `f : 'a -> 'a` when `mty2` has `f : int -> int`.
-  TODO: Where is this handled exactly?
+  This happens in `valtype_match`.
   Test: `match_more_general_value_type`.
 
 - More precise type specifications: `mty1` make an abstract type in `mty2` concrete.
