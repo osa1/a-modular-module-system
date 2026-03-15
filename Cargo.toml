@@ -1,0 +1,8 @@
+[package]
+name = "modular_module_system"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+im-rc = "15"
+smol_str = "0.3"
