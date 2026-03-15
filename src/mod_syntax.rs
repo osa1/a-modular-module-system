@@ -28,10 +28,19 @@ pub enum Specification {
 
 #[derive(Clone, Debug)]
 pub enum ModTerm {
+    /// `X` or `X.Y.Z`
     Longident(Path),
+
+    /// `struct ... end`
     Structure(Structure),
+
+    /// `functor (X : mty) mod`
     Functor(Ident, ModType, Box<ModTerm>),
+
+    /// `mod1(mod2)`
     Apply(Box<ModTerm>, Box<ModTerm>),
+
+    /// `(mod : mty)`
     Constraint(Box<ModTerm>, ModType),
 }
 

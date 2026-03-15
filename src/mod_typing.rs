@@ -299,6 +299,7 @@ pub fn type_module(env: &Env, modl: &ModTerm, builtins: &Builtins, stamp: &mut u
             _ => panic!("application of a functor to a non-path"),
         },
         ModTerm::Constraint(modl, mty) => {
+            // Infer `modl` type, match against `mty`.
             check_modtype(env, mty, builtins);
             let actual_mty = type_module(env, modl, builtins, stamp);
             modtype_match(env, &actual_mty, mty, builtins, stamp);
@@ -307,6 +308,7 @@ pub fn type_module(env: &Env, modl: &ModTerm, builtins: &Builtins, stamp: &mut u
     }
 }
 
+// Infers type of a structure.
 fn type_structure(
     env: &Env,
     mut seen: Vec<Name>,
@@ -327,7 +329,7 @@ fn type_structure(
     sig
 }
 
-pub fn type_definition(
+fn type_definition(
     env: &Env,
     defn: &Definition,
     seen: &[Name],
