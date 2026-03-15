@@ -221,14 +221,17 @@ fn int_type(builtins: &Builtins) -> SimpleType {
     SimpleType::Typeconstr(Path::Pident(builtins.int_id.clone()), vec![])
 }
 
+#[allow(dead_code)]
 fn bool_type(builtins: &Builtins) -> SimpleType {
     SimpleType::Typeconstr(Path::Pident(builtins.bool_id.clone()), vec![])
 }
 
+#[allow(dead_code)]
 fn arrow_type(builtins: &Builtins, t1: SimpleType, t2: SimpleType) -> SimpleType {
     SimpleType::Typeconstr(Path::Pident(builtins.arrow_id.clone()), vec![t1, t2])
 }
 
+#[allow(dead_code)]
 fn is_arrow<'a>(
     builtins: &Builtins,
     ty: &'a SimpleType,

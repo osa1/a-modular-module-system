@@ -8,6 +8,7 @@ use crate::subst::{self, Subst};
 // --- Mini-ML core syntax (Section 3.2) ---
 
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub enum Term {
     Constant(i64),
     Longident(Path),

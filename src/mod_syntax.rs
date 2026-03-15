@@ -1,7 +1,7 @@
 use crate::core_syntax::{self, DefType, Kind, Term, ValType};
 use crate::ident::Ident;
 use crate::path::Path;
-use crate::subst::{self, Subst};
+use crate::subst::Subst;
 
 // --- Module syntax (Section 2.5) ---
 

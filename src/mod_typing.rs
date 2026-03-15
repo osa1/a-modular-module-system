@@ -200,7 +200,7 @@ fn typedecl_match(
     id: &Ident,
     decl1: &TypeDecl,
     decl2: &TypeDecl,
-    builtins: &Builtins,
+    _builtins: &Builtins,
     _stamp: &mut u64,
 ) -> bool {
     core_typing::kind_match(env, &decl1.kind, &decl2.kind)
