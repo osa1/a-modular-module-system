@@ -1,4 +1,3 @@
-use crate::core_syntax::*;
 use crate::core_typing::{self, Builtins};
 use crate::env::{self, Env};
 use crate::ident::{self, Ident, Name};
@@ -13,15 +12,36 @@ fn strengthen_modtype(path: &Path, mty: &ModType) -> ModType {
         ModType::Signature(sg) => {
             ModType::Signature(sg.iter().map(|spec| strengthen_spec(path, spec)).collect())
         }
-        ModType::FunctorType(_, _, _) => mty.clone(),
+        ModType::FunctorType(_id, _arg, _res) => {
+            // TODO: I don't understand why we're not strengthening the resulting module here?
+            mty.clone()
+        }
     }
 }
 
+/*
+If we have a signature with an abstract type
+
+    p : sig type t ... end
+
+We want to preserve the identity of `t` as we rebind a module with signature `p`. E.g.
+
+    module m = p
+
+Here `m.t` and `p.t` should be the same type.
+
+The correct signature for `m` is
+
+    m : sig type t = p.t ... end
+
+This can be done syntactically, so this function does exactly that: all abstract types in a module
+specification (`spec`) are replaced by corresponding manifest types in given `path`.
+*/
 fn strengthen_spec(path: &Path, spec: &Specification) -> Specification {
     match spec {
         Specification::ValueSig(_, _) => spec.clone(),
         Specification::TypeSig(id, decl) => {
-            let m = match &decl.manifest {
+            let manifest = match &decl.manifest {
                 None => Some(core_typing::deftype_of_path(
                     &Path::Pdot(Box::new(path.clone()), ident::name(id).clone()),
                     &decl.kind,
@@ -32,7 +52,7 @@ fn strengthen_spec(path: &Path, spec: &Specification) -> Specification {
                 id.clone(),
                 TypeDecl {
                     kind: decl.kind.clone(),
-                    manifest: m,
+                    manifest,
                 },
             )
         }
@@ -48,6 +68,27 @@ fn strengthen_spec(path: &Path, spec: &Specification) -> Specification {
 
 // --- Matching between module types (Section 2.9) ---
 
+/*
+Matches `mty1` against `mty2`, i.e. `mty1` is given, `mty2` is expected.
+
+This isn't a purely syntactic comparison, this allows `mty1` to have:
+
+- Extra components: `mty1` can have more specifications than `mty2`. Those are ignored.
+  Test: `match_extra_components`.
+
+- More precise type value types: `mty1` can have `f : 'a -> 'a` when `mty2` has `f : int -> int`.
+  TODO: Where is this handled exactly?
+  Test: `match_more_general_value_type`.
+
+- More precise type specifications: `mty1` make an abstract type in `mty2` concrete.
+  Test: `match_manifest_against_abstract`.
+
+- Functor contravariance on arguments: rules above applied in reverse order to arguments.
+  Test: `functor_contravariant_args`.
+
+- Functor covariance on results: rules above apply to functor results.
+  Test: `functor_covariant_results`.
+*/
 fn modtype_match(env: &Env, mty1: &ModType, mty2: &ModType, builtins: &Builtins, stamp: &mut u64) {
     match (mty1, mty2) {
         (ModType::Signature(sig1), ModType::Signature(sig2)) => {
@@ -73,6 +114,15 @@ fn modtype_match(env: &Env, mty1: &ModType, mty2: &ModType, builtins: &Builtins,
     }
 }
 
+/*
+For each component in `sig2`, find the matching component in `sig1`.
+
+All components in `sig2` should have a matching component in `sig1`, but `sig2` may have more
+components.
+
+A "matching" component is simply the same name in `sig1` defining the same kind of component (value,
+signature, module). The definitions of matching components are not compared here, just found.
+*/
 fn pair_signature_components(
     sig1: &Signature,
     sig2: &Signature,
